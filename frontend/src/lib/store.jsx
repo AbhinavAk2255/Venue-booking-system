@@ -43,14 +43,49 @@ export function AppProvider({ children }) {
     };
   }, [toast]);
 
-  useEffect(() => {
-    let alive = true;
-    api.fetchVenues()
-      .then((list) => { if (alive) { setVenues(list); setVenuesError(null); } })
-      .catch((e)   => { if (alive) setVenuesError(e instanceof Error ? e.message : "Could not reach the venue server"); })
-      .finally(()  => { if (alive) setVenuesLoading(false); });
-    return () => { alive = false; };
+  // useEffect(() => {
+  //   let alive = true;
+  //   api.fetchVenues()
+  //     .then((list) => { if (alive) { setVenues(list); setVenuesError(null); } })
+  //     .catch((e)   => { if (alive) setVenuesError(e instanceof Error ? e.message : "Could not reach the venue server"); })
+  //     .finally(()  => { if (alive) setVenuesLoading(false); });
+  //   return () => { alive = false; };
+  // }, []);
+
+  const refreshVenues = useCallback(async () => {
+    try {
+      const list = await api.fetchVenues();
+      setVenues(list);
+      setVenuesError(null);
+    } catch (e) {
+      setVenuesError(
+        e instanceof Error
+          ? e.message
+          : "Could not reach the venue server"
+      );
+    } finally {
+      setVenuesLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void refreshVenues();
+
+    const interval = window.setInterval(() => {
+      void refreshVenues();
+    }, 15000);
+
+    const handleFocus = () => {
+      void refreshVenues();
+    };
+
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [refreshVenues]);
 
   const refreshBookings = useCallback(async () => {
     try {
@@ -135,7 +170,7 @@ export function AppProvider({ children }) {
   [bookings]);
 
   const value = useMemo(() => ({
-    venues, venuesLoading, venuesError,
+    venues, venuesLoading, venuesError,refreshVenues,
     user, authBusy, signIn, signUp, signOut,
     authOpen, authMode, openAuth, closeAuth, afterAuth,
     bookings, bookingsLoaded, refreshBookings, addBooking, cancelBooking, bookedDatesFor,
